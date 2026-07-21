@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI ROI Realization Diagnostic</title>
+<style>
+  /* ============================================================
+     Design tokens
+     Direction: "instrument panel" — a diagnostic tool, not an app.
+     Palette: deep slate ground, warm paper panels, a single
+     amber signal accent reserved for the risk gauge. Restraint
+     everywhere except the gauge, which is the signature element.
+     ============================================================ */
+  :root {
+    --ink:        #1a1f2b;   /* primary text / ground */
+    --ink-soft:   #4a5163;
+    --paper:      #f7f5f0;   /* panel surface */
+    --paper-edge: #e4e0d6;
+    --line:       #d0ccc0;
+    --field:      #ffffff;
+    --signal:     #c8791f;   /* amber — reserved for risk gauge + key numbers */
+    --signal-deep:#9a5a12;
+    --green:      #3f7d5c;
+    --red:        #b34739;
+    --amber-txt:  #8a5a12;
+    --shadow:     0 1px 0 rgba(0,0,0,0.04), 0 12px 32px -18px rgba(26,31,43,0.35);
+    --mono: "SF Mono", "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--sans);
+    background: #101520;
+    color: #eef1f6;
+    line-height: 1.5;
+    padding: clamp(24px, 4vw, 48px);
+    background-image:
+      radial-gradient(circle at 18% 0%, rgba(200,121,31,0.07), transparent 42%),
+      radial-gradient(circle at 95% 100%, rgba(63,125,92,0.05), transparent 38%);
+    min-height: 100vh;
+  }
+
+  .shell { max-width: 1080px; margin: 0 auto; }
+
+  .hero-card {
+    background: linear-gradient(135deg, #142132 0%, #233142 100%);
+    color: #f7f3eb;
+    border-radius: 14px;
+    padding: 22px 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 18px 48px -24px rgba(0,0,0,0.45);
+  }
+  .hero-card .hero-top {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #f2b761;
+    margin-bottom: 10px;
+  }
+  .hero-card h2 {
+    font-size: clamp(22px, 3vw, 30px);
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .hero-card p {
+    color: #d5dce6;
+    line-height: 1.6;
+    max-width: 72ch;
+  }
+  .feature-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .feature-pills span {
+    display: inline-block;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.18);
+    font-size: 12px;
+  }
+  .partner-panel {
+    background: #f8f4e9;
+    border: 1px solid #e3d6be;
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 18px;
+  }
+  .partner-panel h3 {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: #4f4a3d;
+    margin-bottom: 8px;
+  }
+  .partner-panel p {
+    font-size: 13px;
+    color: #5b6472;
+    line-height: 1.55;
+  }
+
+  /* ---------- Masthead ---------- */
+  .masthead { margin-bottom: 30px; color: #eef1f6; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--signal);
+    margin-bottom: 10px;
+  }
+  .masthead h1 {
+    font-size: clamp(28px, 4.5vw, 44px);
+    font-weight: 640;
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+    margin-bottom: 12px;
+  }
+  .masthead p {
+    color: #c7cbd6;
+    max-width: 60ch;
+    font-size: 15px;
+  }
+  .masthead .provenance {
+    margin-top: 14px;
+    font-family: var(--mono);
+    font-size: 11.4px;
+    color: #7d8296;
+    letter-spacing: 0.01em;
+  }
+
+  /* ---------- Layout ---------- */
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  @media (min-width: 940px) {
+    .grid { grid-template-columns: 1.07fr 0.93fr; align-items: start; }
+  }
+
+  .panel {
+    background: #f7f5f0;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 6px;
+    box-shadow: 0 18px 48px -28px rgba(0,0,0,0.35);
+    overflow: hidden;
+  }
+  .panel-head {
+    padding: 18px 22px 16px;
+    border-bottom: 1px solid #e4e0d6;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    background: rgba(255,255,255,0.92);
+  }
+  .panel-head h2 {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #30333a;
+  }
+  .panel-head .idx {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #7f8693;
+  }
+  .panel-body { padding: 24px; }
+
+  .action-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .action-btn {
+    border: 0;
+    border-radius: 999px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--signal);
+    color: white;
+  }
+  .action-btn.secondary {
+    background: #233142;
+  }
+  .action-btn.ghost {
+    background: #eef2f7;
+    color: #2b3442;
+    border: 1px solid #d7dce4;
+  }
+  .preset-shell {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .preset-help {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #6b7384;
+    line-height: 1.45;
+  }
+  .summary-card {
+    margin-top: 16px;
+    padding: 16px;
+    border-radius: 10px;
+    background: #f8f5eb;
+    border: 1px solid #e5dbc8;
+    color: #35404f;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .summary-card h3 {
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: #232b35;
+  }
+  .slide-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(16,21,32,0.82);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 1000;
+  }
+  .slide-overlay[hidden] {
+    display: none !important;
+  }
+  .slide-card {
+    width: min(900px, 100%);
+    background: white;
+    color: #1f2630;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+    padding: 28px;
+  }
+  .slide-card h2 {
+    font-size: 22px;
+    margin-bottom: 8px;
+  }
+  .slide-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 18px;
+    margin-top: 16px;
+  }
+  .slide-panel {
+    background: #f7f4eb;
+    border: 1px solid #e6dcca;
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .slide-kpi {
+    font-family: var(--mono);
+    font-size: 24px;
+    font-weight: 700;
+    margin-top: 6px;
+  }
+  .slide-list { margin-top: 10px; display: grid; gap: 8px; }
+  .slide-list div { font-size: 13px; color: #4b5565; }
+  @media print {
+    body { background: white; color: #111; padding: 0; }
+    .shell, .panel, .masthead, .foot, .action-row, .action-btn, .slide-overlay { display: none !important; }
+    .slide-overlay { display: block !important; position: static; background: white; padding: 0; }
+    .slide-card { box-shadow: none; border: 1px solid #ddd; width: 100%; }
+  }
+
+  /* ---------- Form controls ---------- */
+  .field { margin-bottom: 20px; }
+  .field:last-child { margin-bottom: 0; }
+  label.k {
+    display: block;
+    font-size: 12.7px;
+    font-weight: 600;
+    margin-bottom: 7px;
+    color: #2b2f39;
+  }
+  label.k .hint {
+    display: block;
+    font-weight: 400;
+    font-size: 12px;
+    color: #6d7383;
+    margin-top: 3px;
+    line-height: 1.5;
+  }
+
+  input[type="number"], select {
+    width: 100%;
+    font-family: var(--sans);
+    font-size: 14px;
+    color: #232832;
+    background: #ffffff;
+    border: 1px solid #d7d2c5;
+    border-radius: 6px;
+    padding: 11px 13px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  input[type="number"]:focus, select:focus {
+    outline: none;
+    border-color: var(--signal);
+    box-shadow: 0 0 0 3px rgba(200,121,31,0.12);
+  }
+
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  .prefix-wrap { position: relative; }
+  .prefix-wrap .pfx {
+    position: absolute;
+    left: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: var(--mono);
+    font-size: 13px;
+    color: #6d7383;
+    pointer-events: none;
+  }
+  .prefix-wrap input { padding-left: 28px; }
+
+  /* ---------- Risk checklist ---------- */
+  .checklist-intro {
+    font-size: 13px;
+    color: #5f6472;
+    margin-bottom: 16px;
+    line-height: 1.6;
+  }
+  .risk {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 15px;
+    margin-bottom: 10px;
+    border: 1px solid #e1dbcf;
+    border-radius: 8px;
+    background: #ffffff;
+    cursor: pointer;
+    transition: border-color 0.18s, background 0.18s, transform 0.18s;
+  }
+  .risk:hover { border-color: var(--signal); transform: translateY(-1px); }
+  .risk.on { border-color: var(--signal); background: #fff6ec; }
+  .risk input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--signal); flex-shrink: 0; }
+  .risk .rtext { flex: 1; }
+  .risk .rtitle { font-size: 13px; font-weight: 600; color: #2a2f38; }
+  .risk .rsrc {
+    font-family: var(--mono);
+    font-size: 10.6px;
+    color: #8d754f;
+    margin-top: 4px;
+    letter-spacing: 0.01em;
+  }
+  .risk .rwt {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: #7b7f8d;
+    flex-shrink: 0;
+    padding-top: 1px;
+  }
+
+  /* ---------- Output panel ---------- */
+  .out-sticky { position: sticky; top: 24px; }
+
+  .gauge-wrap { text-align: center; padding: 14px 0 8px; }
+  .gauge {
+    position: relative;
+    width: 200px;
+    height: 200px;
+    margin: 0 auto;
+  }
+  .gauge svg { transform: rotate(-90deg); }
+  .gauge .center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .gauge .score-num {
+    font-family: var(--mono);
+    font-size: 46px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .gauge .score-lab {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #6c7284;
+    margin-top: 5px;
+  }
+  .band-tag {
+    display: inline-block;
+    margin-top: 16px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    padding: 7px 16px;
+    border-radius: 999px;
+  }
+
+  .metrics { margin-top: 24px; border-top: 1px solid #e4ded4; }
+  .metric {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    padding: 15px 0;
+    border-bottom: 1px solid #e4ded4;
+  }
+  .metric:last-child { border-bottom: none; }
+  .metric .mlab {
+    font-size: 13px;
+    color: #6b7081;
+    max-width: 66%;
+  }
+  .metric .mlab strong { color: #252a31; font-weight: 600; display: block; font-size: 13.2px; }
+  .metric .mval {
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 600;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .metric .mval.amber { color: var(--signal-deep); }
+  .metric .mval.small { font-size: 14px; }
+
+  .realization-gap {
+    margin-top: 20px;
+    padding: 16px 16px 14px;
+    background: #f6f2e8;
+    border: 1px solid #e4d7c1;
+    border-radius: 10px;
+  }
+  .gap-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px;
+    align-items: center;
+  }
+  .gap-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: #2f343f;
+  }
+  .gap-sub {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #6e7484;
+    line-height: 1.5;
+  }
+  .gap-bar {
+    position: relative;
+    height: 12px;
+    background: #ded7c8;
+    border-radius: 999px;
+    overflow: hidden;
+    width: 180px;
+  }
+  .gap-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #c8791f, #b34739);
+    transition: width 0.4s ease;
+  }
+  .gap-value {
+    font-family: var(--mono);
+    font-size: 16px;
+    color: #2f343f;
+    min-width: 54px;
+    text-align: right;
+  }
+  .gap-drivers {
+    margin-top: 16px;
+    display: grid;
+    gap: 10px;
+  }
+  .gap-driver-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #2f343f;
+  }
+  .gap-driver-list {
+    display: grid;
+    gap: 9px;
+  }
+  .gap-driver-item {
+    font-size: 12.4px;
+    color: #4e566a;
+    padding-left: 10px;
+    border-left: 3px solid #c8791f;
+  }
+
+  .exec-summary {
+    margin-top: 18px;
+    padding: 18px 18px 16px;
+    background: #eef3f7;
+    border: 1px solid #d8e2e9;
+    border-radius: 10px;
+  }
+  .exec-summary .summary-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #252b34;
+    margin-bottom: 8px;
+  }
+  .exec-summary .summary-copy {
+    font-size: 13px;
+    color: #4d5662;
+    line-height: 1.6;
+  }
+  .scenario-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .scenario-card {
+    background: #ffffff;
+    border: 1px solid #d4d9df;
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .scenario-card strong {
+    display: block;
+    font-size: 12.5px;
+    margin-bottom: 10px;
+    color: #2f343f;
+  }
+  .scenario-card .scenario-value {
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 700;
+    color: #2f343f;
+  }
+  .scenario-card .scenario-note {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #6b7082;
+    line-height: 1.5;
+  }
+
+  .slider-grid {
+    display: grid;
+    gap: 12px;
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .slider-row input[type="range"] {
+    flex: 1;
+    accent-color: var(--signal);
+  }
+  .slider-value {
+    min-width: 42px;
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #3f4a5b;
+  }
+  .calibration-note {
+    margin-top: 10px;
+    padding: 12px 13px;
+    border-radius: 8px;
+    background: #f8f4e9;
+    border: 1px solid #e8decc;
+    font-size: 12px;
+    color: #6c5a2d;
+    line-height: 1.55;
+  }
+  .risk .risk-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .risk .risk-controls input[type="range"] {
+    flex: 1;
+    height: 4px;
+    accent-color: #3f7d5c;
+    margin-top: 0;
+    width: auto;
+  }
+  .risk .risk-controls .weight-value {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #4d5566;
+    min-width: 34px;
+    text-align: right;
+  }
+
+  .archetype {
+    margin-top: 22px;
+    padding: 18px;
+    background: #1f293e;
+    color: #f7f3ee;
+    border-radius: 8px;
+  }
+  .archetype .atag {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--signal);
+    margin-bottom: 9px;
+    display: block;
+  }
+  .archetype h3 { font-size: 15.4px; font-weight: 640; margin-bottom: 8px; letter-spacing: -0.01em; }
+  .archetype p { font-size: 13px; color: #c6cad8; line-height: 1.55; }
+  .archetype .watch {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255,255,255,0.12);
+    font-size: 12.5px;
+  }
+  .archetype .watch b { color: var(--signal); font-weight: 600; }
+
+  .empty {
+    text-align: center;
+    padding: 44px 24px;
+    color: #7d8393;
+    font-size: 13px;
+  }
+  .empty .big {
+    font-family: var(--mono);
+    font-size: 30px;
+    color: #c5c9d4;
+    margin-bottom: 12px;
+  }
+
+  /* ---------- Footnote ---------- */
+  .foot {
+    margin-top: 26px;
+    color: #94a0b3;
+    font-size: 11.5px;
+    line-height: 1.72;
+    max-width: 70ch;
+  }
+  .foot strong { color: #c0c4d4; font-weight: 600; }
+
+  .disclaimer-inline {
+    margin-top: 16px;
+    padding: 13px 14px;
+    background: #f7f2e8;
+    border: 1px solid #e4d7c1;
+    border-radius: 4px;
+    font-size: 11.5px;
+    color: #876d3f;
+    line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header class="masthead">
+    <div class="eyebrow">AI Investment Diagnostic · EY Research 2026</div>
+    <h1>The AI ROI Realization Diagnostic</h1>
+    <p>Most enterprise AI business cases quote a payback period. Almost none survive contact with
+       reality unchanged — savings get eroded by costs that sit outside the original case, and
+       benefits that looked clean in a deck turn out to be confounded. This tool estimates payback,
+       then discounts it by a <em>realization-risk score</em> built from documented 2026 enterprise
+       deployments.</p>
+    <div class="provenance">Risk logic derived from disclosed outcomes at JPMorgan · UnitedHealth · Klarna · Accenture · Cognizant, plus 7 signal companies.</div>
+  </header>
+
+  <div class="hero-card">
+    <div class="hero-top">EY-style workshop · partner-ready</div>
+    <h2>Use this as a live diagnostic, a calibration tool, and a presentation asset.</h2>
+    <p>It now includes client presets, a partner narrative summary, and a slide-style export view so you can walk a client through the logic without needing a separate deck.</p>
+    <div class="feature-pills">
+      <span>Client presets</span>
+      <span>Partner narrative</span>
+      <span>Slide export</span>
+      <span>Calibration controls</span>
+    </div>
+  </div>
+
+  <div class="partner-panel">
+    <h3>How to use it in a partner conversation</h3>
+    <p>Start with a preset or enter your own numbers, tune the calibration controls, then click <strong>Generate narrative</strong> and <strong>Open slide view</strong> to turn the output into something you can present.</p>
+  </div>
+
+  <div class="grid">
+
+    <!-- ============ INPUT COLUMN ============ -->
+    <div>
+      <section class="panel">
+        <div class="panel-head"><h2>Deployment inputs</h2><span class="idx">A</span></div>
+        <div class="panel-body">
+
+          <div class="field">
+            <label class="k" for="cost">Total first-year AI cost
+              <span class="hint">Licensing + infrastructure + implementation + change management. The all-in number, not just the subscription line.</span>
+            </label>
+            <div class="prefix-wrap">
+              <span class="pfx">$</span>
+              <input type="number" id="cost" min="0" step="10000" placeholder="1,200,000">
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="k" for="benefit">Expected annual benefit (as pitched)
+              <span class="hint">The gross annual value the business case claims — savings, cost avoidance, or uplift, before any haircut.</span>
+            </label>
+            <div class="prefix-wrap">
+              <span class="pfx">$</span>
+              <input type="number" id="benefit" min="0" step="10000" placeholder="900,000">
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="k" for="benefit-type">Primary benefit type
+              <span class="hint">What kind of value is being claimed changes how reliably it shows up.</span>
+            </label>
+            <select id="benefit-type">
+              <option value="">Select…</option>
+              <option value="productivity" data-r="0.10">Productivity capture (time saved × volume)</option>
+              <option value="cost_avoidance" data-r="0.05">Cost avoidance (hires not made, errors reduced)</option>
+              <option value="headcount" data-r="0.18">Headcount reduction (roles removed)</option>
+              <option value="revenue" data-r="0.15">Revenue uplift (faster cycles, upsell)</option>
+              <option value="risk" data-r="0.12">Risk reduction (compliance, fraud)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="k" for="mechanism">Offset mechanism
+              <span class="hint">How the organisation plans to actually fund / absorb the AI. Determines the archetype.</span>
+            </label>
+            <select id="mechanism">
+              <option value="">Select…</option>
+              <option value="redeploy">Redeploy — retrain & move affected staff</option>
+              <option value="reskill">Reskill & recompose — cut legacy roles, hire/train AI-ready</option>
+              <option value="replace">Replace — substitute AI for headcount</option>
+              <option value="vendor">Vendor consolidation — collapse tool spend</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="k" for="calibration-mode">Calibration mode
+              <span class="hint">Use a profile that matches the client context. This keeps the model transparent but lets the team calibrate it rather than treating it as a fixed rulebook.</span>
+            </label>
+            <select id="calibration-mode">
+              <option value="default">Default / balanced</option>
+              <option value="balanced">Balanced EY-style</option>
+              <option value="conservative">Conservative / board-ready</option>
+              <option value="aggressive">Aggressive sponsor case</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="k">Context assumptions
+              <span class="hint">Adjust these to reflect the real-world operating environment. Lower values increase the implied risk.</span>
+            </label>
+            <div class="slider-grid">
+              <div class="slider-row">
+                <label for="delivery-quality" style="flex:1;font-size:12px;color:#4a5163;">Execution quality</label>
+                <input type="range" id="delivery-quality" min="0" max="100" value="60">
+                <span class="slider-value" id="delivery-quality-value">60</span>
+              </div>
+              <div class="slider-row">
+                <label for="org-readiness" style="flex:1;font-size:12px;color:#4a5163;">Organisational readiness</label>
+                <input type="range" id="org-readiness" min="0" max="100" value="60">
+                <span class="slider-value" id="org-readiness-value">60</span>
+              </div>
+              <div class="slider-row">
+                <label for="commercial-certainty" style="flex:1;font-size:12px;color:#4a5163;">Commercial certainty</label>
+                <input type="range" id="commercial-certainty" min="0" max="100" value="60">
+                <span class="slider-value" id="commercial-certainty-value">60</span>
+              </div>
+              <div class="slider-row">
+                <label for="timing-resilience" style="flex:1;font-size:12px;color:#4a5163;">Timing / macro resilience</label>
+                <input type="range" id="timing-resilience" min="0" max="100" value="60">
+                <span class="slider-value" id="timing-resilience-value">60</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="k" for="preset-library">Client preset library
+              <span class="hint">Load a ready-made scenario to demo a specific client context quickly.</span>
+            </label>
+            <div class="preset-shell">
+              <select id="preset-library">
+                <option value="">Choose a preset…</option>
+                <option value="finance-ops">Finance Ops — conservative</option>
+                <option value="service-center">Customer service — volume-heavy</option>
+                <option value="manufacturing">Manufacturing — reskilling heavy</option>
+              </select>
+              <button type="button" class="action-btn ghost" id="load-preset-btn">Load preset</button>
+            </div>
+            <div class="preset-help">Presets are meant for workshop use and can be edited before you share them with a client or partner.</div>
+          </div>
+
+        </div>
+      </section>
+
+      <section class="panel" style="margin-top:20px;">
+        <div class="panel-head"><h2>Realization-risk factors</h2><span class="idx">B</span></div>
+        <div class="panel-body">
+          <p class="checklist-intro">Check each condition that applies to this deployment. Each is drawn
+             from a documented case where it eroded realized ROI. The weights are adjustable here so the team can calibrate the model to the client context rather than treating it as a fixed template.</p>
+          <div class="calibration-note">This version is now a workshop tool: you can tune factor weights, swap calibration profiles, and stress-test with context assumptions to create a more credible EY-style view.</div>
+          <div id="risk-list"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ============ OUTPUT COLUMN ============ -->
+    <div>
+      <section class="panel out-sticky">
+        <div class="panel-head">
+          <h2>Diagnostic</h2>
+          <div class="action-row">
+            <button type="button" class="action-btn" id="generate-narrative-btn">Generate narrative</button>
+            <button type="button" class="action-btn secondary" id="show-slide-btn">Open slide view</button>
+          </div>
+          <span class="idx">C</span>
+        </div>
+        <div class="panel-body">
+          <div id="output">
+            <div class="empty">
+              <div class="big">—</div>
+              Enter a cost and expected benefit to run the diagnostic.
+            </div>
+          </div>
+          <div id="narrative-output" class="summary-card" hidden></div>
+        </div>
+      </section>
+    </div>
+
+  </div>
+
+  <div id="slide-modal" class="slide-overlay" hidden>
+    <div class="slide-card">
+      <div class="action-row" style="justify-content:flex-end; margin-bottom:12px;">
+        <button type="button" class="action-btn ghost" id="print-slide-btn">Print / Save PDF</button>
+        <button type="button" class="action-btn secondary" id="close-slide-btn">Close</button>
+      </div>
+      <h2>AI ROI Realization — Executive Slide</h2>
+      <p style="font-size:13px;color:#556273;">A polished view designed for sharing with a partner or client.</p>
+      <div id="slide-content"></div>
+    </div>
+  </div>
+
+  <p class="foot">
+    <strong>How to read this.</strong> The risk-adjusted payback discounts the claimed annual benefit by the
+    realization-risk score — it does not predict a company's actual result. It is a structured-thinking
+    instrument that surfaces which assumptions to pressure-test before committing, not a forecast.
+    Directional by design. Built from public 2026 disclosures; every risk factor is traceable to a named case.
+  </p>
+
+</div>
+
+<script>
+/* ============================================================
+   Risk factors — each tied to a real documented case in the
+   ledger. Weight = risk points added when checked (max sums
+   are normalised to a 0–100 score).
+   ============================================================ */
+const CALIBRATION_PROFILES = {
+  default: { label:'Default / balanced', weightMultiplier:1.00, curveExponent:1.08, curveScale:0.68, uncertainty:8, extraRisk:0 },
+  balanced: { label:'Balanced EY-style', weightMultiplier:0.96, curveExponent:1.10, curveScale:0.72, uncertainty:10, extraRisk:2 },
+  conservative: { label:'Conservative / board-ready', weightMultiplier:1.08, curveExponent:1.14, curveScale:0.76, uncertainty:14, extraRisk:8 },
+  aggressive: { label:'Aggressive sponsor case', weightMultiplier:0.90, curveExponent:1.02, curveScale:0.62, uncertainty:6, extraRisk:-4 }
+};
+
+const PRESETS = {
+  'finance-ops': {
+    label:'Finance Ops — conservative',
+    cost:1200000,
+    benefit:900000,
+    benefitType:'productivity',
+    mechanism:'replace',
+    calibration:'conservative',
+    context:{ quality:40, readiness:35, certainty:55, timing:45 },
+    risks:['baseline','confound','integration']
+  },
+  'service-center': {
+    label:'Customer service — volume-heavy',
+    cost:950000,
+    benefit:1100000,
+    benefitType:'revenue',
+    mechanism:'redeploy',
+    calibration:'balanced',
+    context:{ quality:55, readiness:60, certainty:50, timing:50 },
+    risks:['baseline','escalation','governance']
+  },
+  'manufacturing': {
+    label:'Manufacturing — reskilling heavy',
+    cost:1800000,
+    benefit:1400000,
+    benefitType:'cost_avoidance',
+    mechanism:'reskill',
+    calibration:'balanced',
+    context:{ quality:50, readiness:45, certainty:45, timing:55 },
+    risks:['hidden','integration','dataops']
+  }
+};
+
+const RISK_FACTORS = [
+  { id:'baseline',  w:22, title:'No pre-deployment baseline metrics captured',
+    src:'Klarna — volume metrics looked healthy while quality degraded unmeasured' },
+  { id:'escalation',w:10, title:'No confidence-aware escalation / human fallback path',
+    src:'Klarna — AI built to deflect first; failed on the complex tail' },
+  { id:'confound',  w:15, title:'Benefit sits inside a P&L line confounded with other costs',
+    src:'UnitedHealth — AI cost blended with $900M incentive comp; Optum margin fell' },
+  { id:'hidden',    w:13, title:'Reskilling / change-management cost excluded from the business case',
+    src:'Accenture — $865M restructuring charge excluded AI reskilling entirely' },
+  { id:'disclosure',w:6,  title:'Vendor/internal claim lacks a dollar figure, timeframe, or payback',
+    src:'JPMorgan — no isolated AI cost line disclosed at all' },
+  { id:'demand',    w:11, title:'Deployed into soft or declining demand (defensive, not growth-funded)',
+    src:'WPP & Cognizant — restructuring to fund AI while revenue falls' },
+  { id:'unwind',    w:17, title:'No costed plan for unwinding it if the deployment underperforms',
+    src:'Klarna — rehiring/onboarding cost after reversal never modelled' },
+  { id:'integration',w:12,title:'Legacy data / integration debt not yet resolved',
+    src:'Cross-sector — the most common reason claimed ROI never lands' },
+  { id:'dataops',   w:9,  title:'Data, label and feature operations are not fully handoff ready',
+    src:'Cross-sector — model development outpaced production data readiness' },
+  { id:'governance',w:7,  title:'Value ownership or operating model gaps leave savings unmonetized',
+    src:'Cross-sector — unclear accountability made cost takeout disappear' },
+];
+
+const RISK_WEIGHT_STATE = new Map(RISK_FACTORS.map(f => [f.id, f.w]));
+
+/* Archetype definitions keyed to offset mechanism */
+const ARCHETYPES = {
+  redeploy: {
+    tag:'Archetype 1',
+    name:'Augment & Redeploy',
+    body:'Savings reinvested; affected staff retrained and moved rather than removed. Lowest workforce-disruption risk, but benefits are diffuse and hardest to isolate cleanly in the P&L.',
+    watch:'Can you actually point to where the productivity gain shows up — a specific cost line, not "efficiency"?'
+  },
+  reskill: {
+    tag:'Archetype 2',
+    name:'Reskill & Recompose',
+    body:'Legacy roles cut on a compressed timeline while AI-ready talent is hired and trained. Works from a position of strength (Accenture, Cognizant); dangerous from weakness (WPP).',
+    watch:'Is the reskilling cost in your business case, or hidden in ongoing opex where it will quietly erode the savings?'
+  },
+  replace: {
+    tag:'Archetype 3',
+    name:'Replace & (risk) Correct',
+    body:'AI substituted directly for headcount. Highest headline savings, highest tail risk. This is the Klarna path — cheap until the complex cases the AI cannot handle start costing you customers.',
+    watch:'What is your CSAT / repeat-contact tripwire, and what does it cost to rehire if you cross it?'
+  },
+  vendor: {
+    tag:'Offset variant',
+    name:'Vendor Consolidation',
+    body:'AI funded by collapsing overlapping tool and license spend. Cleaner to measure than headcount plays, but savings are one-time and cap out fast.',
+    watch:'Is this a recurring structural saving, or a one-time consolidation you can only bank once?'
+  }
+};
+
+const TERM_GUIDANCE = {
+  baseline: 'Establish pre-rollout baseline metrics and quality gates before renewal decisions.',
+  escalation: 'Add human escalation triggers and confidence-aware fallback paths for edge-case handling.',
+  confound: 'Isolate expected savings in a clean P&L bucket and account for competing cost drivers explicitly.',
+  hidden: 'Surface hidden reskilling/change costs in the first-year plan rather than letting them erode savings later.',
+  disclosure: 'Require quantified benefit, timeframe, and payback before the executive deck is signed off.',
+  demand: 'Validate the demand curve and ensure the savings are not dependent on declining volumes.',
+  unwind: 'Build a reversal plan with rehiring and restoration costs factored into the downside.',
+  integration: 'Resolve integration dependencies and data contracts before the first wave goes live.',
+  dataops: 'Confirm production data, labeling and feature handoff are ready for run-state operations.',
+  governance: 'Assign a single savings owner and operating model to prevent benefits from slipping through organisational cracks.'
+};
+
+const MECH_FOCUS = {
+  redeploy: 'Validate the point where productivity gain lands and ensure reallocated resources are captured.',
+  reskill: 'Ensure reskilling costs are baked into the case and the new operating model is clearly defined.',
+  replace: 'Track customer quality and service backstop costs to avoid downside from headcount substitution.',
+  vendor: 'Confirm whether savings are repeatable beyond the one-time consolidation event.'
+};
+
+const fmtUSD = n => {
+  if (!isFinite(n) || n <= 0) return '—';
+  if (n >= 1e9) return '$' + (n/1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return '$' + (n/1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return '$' + Math.round(n/1e3) + 'K';
+  return '$' + Math.round(n);
+};
+
+const scenario = (score, cost, benefit, profile) => {
+  const factor = 1 - Math.pow(score / 100, profile.curveExponent) * profile.curveScale;
+  const adj = benefit * factor;
+  return {
+    months: (cost / adj) * 12,
+    factor: Math.round(factor * 100),
+    lost: benefit - adj
+  };
+};
+
+/* Build risk checklist */
+const riskList = document.getElementById('risk-list');
+RISK_FACTORS.forEach(f => {
+  const el = document.createElement('label');
+  el.className = 'risk';
+  el.innerHTML = `
+    <input type="checkbox" data-w="${f.w}" data-id="${f.id}">
+    <span class="rtext">
+      <span class="rtitle">${f.title}</span>
+      <span class="rsrc">↳ ${f.src}</span>
+      <span class="risk-controls">
+        <input type="range" min="0" max="40" step="1" value="${f.w}" data-weight-slider data-id="${f.id}">
+        <span class="weight-value">+${f.w}</span>
+      </span>
+    </span>
+    <span class="rwt">+${f.w}</span>`;
+  const cb = el.querySelector('input[type="checkbox"]');
+  const slider = el.querySelector('input[data-weight-slider]');
+  const weightValue = el.querySelector('.weight-value');
+  cb.addEventListener('change', () => { el.classList.toggle('on', cb.checked); run(); });
+  slider.addEventListener('input', () => {
+    const nextWeight = Math.max(0, parseFloat(slider.value) || 0);
+    RISK_WEIGHT_STATE.set(f.id, nextWeight);
+    weightValue.textContent = `+${nextWeight}`;
+    el.querySelector('.rwt').textContent = `+${nextWeight}`;
+    run();
+  });
+  riskList.appendChild(el);
+});
+
+const $ = id => document.getElementById(id);
+
+function setField(id, value) {
+  const el = $(id);
+  if (!el) return;
+  if (el.type === 'range') {
+    el.value = value;
+  } else if (el.type === 'number') {
+    el.value = value;
+  } else {
+    el.value = value;
+  }
+}
+
+function applyPreset(key) {
+  const preset = PRESETS[key];
+  if (!preset) return;
+  setField('cost', preset.cost);
+  setField('benefit', preset.benefit);
+  setField('benefit-type', preset.benefitType);
+  setField('mechanism', preset.mechanism);
+  setField('calibration-mode', preset.calibration);
+  setField('delivery-quality', preset.context.quality);
+  setField('org-readiness', preset.context.readiness);
+  setField('commercial-certainty', preset.context.certainty);
+  setField('timing-resilience', preset.context.timing);
+  document.querySelectorAll('#risk-list input[type="checkbox"]').forEach(cb => {
+    cb.checked = preset.risks.includes(cb.dataset.id);
+    cb.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  document.querySelectorAll('#risk-list input[data-weight-slider]').forEach(slider => {
+    const base = RISK_FACTORS.find(f => f.id === slider.dataset.id);
+    const weight = base ? (RISK_WEIGHT_STATE.get(base.id) ?? base.w) : 0;
+    slider.value = weight;
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  run();
+}
+
+function generateNarrative(result) {
+  const top = result.topRisks.map(r => r.title).slice(0, 3).join(', ');
+  const profile = CALIBRATION_PROFILES[$('calibration-mode').value] || CALIBRATION_PROFILES.default;
+  const narrative = `This case is best treated as a realization-management discussion rather than a pure forecast. Under the ${profile.label.toLowerCase()} calibration, the current base case implies a risk-adjusted payback of ${result.current.months.toFixed(1)} months versus ${result.naive.toFixed(1)} months as pitched. The most material realization risks are ${top || 'the selected execution factors'}. The core executive message is that the business case needs active controls on operating model, data readiness, and benefit ownership before it should be treated as a committed investment.`;
+  $('narrative-output').innerHTML = `<h3>Partner narrative</h3>${narrative}`;
+  $('narrative-output').hidden = false;
+  return narrative;
+}
+
+function buildSlideContent(result) {
+  const profile = CALIBRATION_PROFILES[$('calibration-mode').value] || CALIBRATION_PROFILES.default;
+  const topRiskText = result.topRisks.length ? result.topRisks.map(r => `<div>• ${r.title} (+${r.weight})</div>`).join('') : '<div>• No additional realization factors selected.</div>';
+  $('slide-content').innerHTML = `
+    <div class="slide-grid">
+      <div class="slide-panel">
+        <div style="font-size:12px;color:#8b6d2b;text-transform:uppercase;letter-spacing:0.16em;">Executive message</div>
+        <div class="slide-kpi">${result.score}</div>
+        <div style="font-size:13px;color:#4b5565;">Risk index · ${profile.label}</div>
+        <div style="margin-top:12px;font-size:13px;line-height:1.6;">${result.narrative}</div>
+      </div>
+      <div class="slide-panel">
+        <div style="font-size:12px;color:#8b6d2b;text-transform:uppercase;letter-spacing:0.16em;">Key metrics</div>
+        <div style="margin-top:8px;font-size:13px;line-height:1.6;">
+          <div><strong>As pitched:</strong> ${result.naive.toFixed(1)} months</div>
+          <div><strong>Risk-adjusted:</strong> ${result.current.months.toFixed(1)} months</div>
+          <div><strong>Benefit at risk:</strong> ${fmtUSD(result.benefit - result.adjBenefit)}/yr</div>
+          <div><strong>Realization gap:</strong> ${result.gapPct}%</div>
+        </div>
+        <div style="margin-top:12px;">
+          <strong>Top drivers</strong>
+          <div class="slide-list">${topRiskText}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+['cost','benefit','benefit-type','mechanism','calibration-mode','delivery-quality','org-readiness','commercial-certainty','timing-resilience'].forEach(id =>
+  $(id).addEventListener('input', run));
+
+$('load-preset-btn').addEventListener('click', () => applyPreset($('preset-library').value));
+$('generate-narrative-btn').addEventListener('click', () => {
+  const result = window.__lastResult;
+  if (result) generateNarrative(result);
+});
+
+const slideModal = $('slide-modal');
+const openSlide = () => {
+  const result = window.__lastResult;
+  if (!result) return;
+  buildSlideContent(result);
+  slideModal.hidden = false;
+};
+const closeSlide = () => {
+  slideModal.hidden = true;
+};
+
+$('show-slide-btn').addEventListener('click', openSlide);
+$('close-slide-btn').addEventListener('click', closeSlide);
+$('print-slide-btn').addEventListener('click', () => {
+  window.print();
+  closeSlide();
+});
+slideModal.addEventListener('click', (e) => { if (e.target.id === 'slide-modal') closeSlide(); });
+
+function run() {
+  const cost = parseFloat($('cost').value) || 0;
+  const benefit = parseFloat($('benefit').value) || 0;
+  const btSel = $('benefit-type').selectedOptions[0];
+  const btRisk = btSel ? parseFloat(btSel.dataset.r || 0) : 0;
+  const mech = $('mechanism').value;
+  const profile = CALIBRATION_PROFILES[$('calibration-mode').value] || CALIBRATION_PROFILES.default;
+  const deliveryQuality = parseInt($('delivery-quality').value, 10) || 50;
+  const orgReadiness = parseInt($('org-readiness').value, 10) || 50;
+  const commercialCertainty = parseInt($('commercial-certainty').value, 10) || 50;
+  const timingResilience = parseInt($('timing-resilience').value, 10) || 50;
+
+  ['delivery-quality','org-readiness','commercial-certainty','timing-resilience'].forEach(id => {
+    const val = parseInt($(id).value, 10) || 0;
+    $(id + '-value').textContent = val;
+  });
+
+  if (cost <= 0 || benefit <= 0) {
+    $('output').innerHTML =
+      `<div class="empty"><div class="big">—</div>Enter a cost and expected benefit to run the diagnostic.</div>`;
+    return;
+  }
+
+  /* --- calibrated risk score --- */
+  let raw = 0, maxRaw = 0;
+  RISK_FACTORS.forEach(f => {
+    const weight = Math.max(0, Math.round(RISK_WEIGHT_STATE.get(f.id) ?? f.w));
+    const effectiveWeight = weight * profile.weightMultiplier;
+    maxRaw += effectiveWeight;
+    const isChecked = document.querySelector(`#risk-list input[type="checkbox"][data-id="${f.id}"]:checked`);
+    if (isChecked) raw += effectiveWeight;
+  });
+
+  const btPoints = btRisk * 100;
+  const contextPenalty = ((100 - deliveryQuality) * 0.35 + (100 - orgReadiness) * 0.25 + (100 - commercialCertainty) * 0.2 + (100 - timingResilience) * 0.2) / 100;
+  const contextRiskPoints = Math.round(contextPenalty * 28);
+  const baseScore = Math.min(100, Math.round((raw / (maxRaw || 1)) * 82 + btPoints * 0.95));
+  const score = Math.min(100, Math.max(0, baseScore + contextRiskPoints + profile.extraRisk));
+
+  /* --- payback math --- */
+  const naiveMonths = (cost / benefit) * 12;
+  const realizationFactor = 1 - Math.pow(score / 100, profile.curveExponent) * profile.curveScale;
+  const adjBenefit = benefit * realizationFactor;
+  const adjMonths = (cost / adjBenefit) * 12;
+  const gapPct = Math.min(100, Math.round((benefit - adjBenefit) / benefit * 100));
+
+  const selectedRisks = Array.from(document.querySelectorAll('#risk-list input[type="checkbox"]:checked'))
+    .map(cb => RISK_FACTORS.find(f => f.id === cb.dataset.id))
+    .filter(Boolean)
+    .map(f => ({ ...f, weight: Math.max(0, Math.round(RISK_WEIGHT_STATE.get(f.id) ?? f.w)) }))
+    .sort((a, b) => b.weight - a.weight);
+  const topRisks = selectedRisks.slice(0, 3);
+  const primaryFocus = topRisks[0] ? TERM_GUIDANCE[topRisks[0].id] : 'Start by validating the core deployment assumptions and select the highest-risk drivers.';
+  const operatingFocus = MECH_FOCUS[mech] || 'Select an operating model to identify which execution gap matters most.';
+  const uncertaintyBand = Math.max(4, Math.round(profile.uncertainty + contextRiskPoints / 6));
+  const lowScore = Math.max(0, score - uncertaintyBand);
+  const highScore = Math.min(100, score + uncertaintyBand);
+  const lowCase = scenario(lowScore, cost, benefit, profile);
+  const currentCase = scenario(score, cost, benefit, profile);
+  const highCase = scenario(highScore, cost, benefit, profile);
+
+  /* --- band --- */
+  let band, bandColor, bandBg, ring;
+  if (score < 25)      { band='Low realization risk';      bandColor='#3f7d5c'; bandBg='#e7f1ea'; ring='#3f7d5c'; }
+  else if (score < 50) { band='Moderate — pressure-test';  bandColor='#8a5a12'; bandBg='#fbf3e6'; ring='#c8791f'; }
+  else if (score < 70) { band='Elevated — model the haircut'; bandColor='#a85e1f'; bandBg='#f9ece0'; ring='#c8791f'; }
+  else                 { band='High — assume it slips';    bandColor='#b34739'; bandBg='#f6e6e3'; ring='#b34739'; }
+
+  /* --- gauge geometry --- */
+  const R = 80, C = 2 * Math.PI * R;
+  const filled = C * (score / 100);
+
+  const arch = ARCHETYPES[mech];
+  const calibrationNarrative = `${profile.label} · execution ${deliveryQuality}/100 · org readiness ${orgReadiness}/100 · commercial certainty ${commercialCertainty}/100 · timing resilience ${timingResilience}/100`;
+  const narrative = `${primaryFocus} ${operatingFocus}`;
+  const result = {
+    score,
+    naive: naiveMonths,
+    current: currentCase,
+    adjBenefit,
+    gapPct,
+    benefit,
+    topRisks,
+    narrative
+  };
+  window.__lastResult = result;
+
+  $('output').innerHTML = `
+    <div class="gauge-wrap">
+      <div class="gauge">
+        <svg width="190" height="190" viewBox="0 0 190 190">
+          <circle cx="95" cy="95" r="${R}" fill="none" stroke="#e4e0d6" stroke-width="13"/>
+          <circle cx="95" cy="95" r="${R}" fill="none" stroke="${ring}" stroke-width="13"
+                  stroke-linecap="round"
+                  stroke-dasharray="${filled} ${C}"
+                  style="transition:stroke-dasharray .5s ease"/>
+        </svg>
+        <div class="center">
+          <div class="score-num" style="color:${ring}">${score}</div>
+          <div class="score-lab">Risk index</div>
+        </div>
+      </div>
+      <div class="band-tag" style="color:${bandColor};background:${bandBg}">${band}</div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <div class="mlab"><strong>Payback — as pitched</strong>the vendor / business-case number</div>
+        <div class="mval small">${naiveMonths.toFixed(1)} mo</div>
+      </div>
+      <div class="metric">
+        <div class="mlab"><strong>Payback — risk-adjusted</strong>benefit discounted ${Math.round((1-realizationFactor)*100)}% for realization risk</div>
+        <div class="mval amber">${adjMonths.toFixed(1)} mo</div>
+      </div>
+      <div class="metric">
+        <div class="mlab"><strong>Benefit at risk</strong>portion of the annual case unlikely to land as modelled</div>
+        <div class="mval small">${fmtUSD(benefit - adjBenefit)}/yr</div>
+      </div>
+    </div>
+
+    <div class="realization-gap">
+      <div class="gap-row">
+        <div>
+          <div class="gap-label">Realization gap</div>
+          <div class="gap-sub">Share of claimed annual benefit that currently lacks a defensible delivery path.</div>
+        </div>
+        <div class="gap-bar"><div class="gap-fill" style="width:${gapPct}%"></div></div>
+        <div class="gap-value">${gapPct}%</div>
+      </div>
+      <div class="gap-drivers">
+        <div class="gap-driver-title">Top selected drivers</div>
+        <div class="gap-driver-list">
+          ${topRisks.length ? topRisks.map(r => `<div class="gap-driver-item">${r.title} (+${r.weight})</div>`).join('') : `<div class="gap-driver-item">No risk factors selected yet — there is no additional realization haircut.</div>`}
+        </div>
+      </div>
+    </div>
+
+    <div class="exec-summary">
+      <div class="summary-title">Executive focus</div>
+      <div class="summary-copy">${primaryFocus} ${operatingFocus} The current calibration is ${calibrationNarrative}.</div>
+      <div class="scenario-grid">
+        <div class="scenario-card">
+          <strong>Low case</strong>
+          <div class="scenario-value">${lowCase.months.toFixed(1)} mo</div>
+          <div class="scenario-note">Lower-risk bound from the current uncertainty set.</div>
+        </div>
+        <div class="scenario-card">
+          <strong>Base case</strong>
+          <div class="scenario-value">${currentCase.months.toFixed(1)} mo</div>
+          <div class="scenario-note">Reflects the current calibrated risk-weighted realization factor.</div>
+        </div>
+        <div class="scenario-card">
+          <strong>High case</strong>
+          <div class="scenario-value">${highCase.months.toFixed(1)} mo</div>
+          <div class="scenario-note">Stressed case that assumes the operating environment deteriorates.</div>
+        </div>
+      </div>
+    </div>
+
+    ${arch ? `
+    <div class="archetype">
+      <div class="atag">${arch.tag} · pattern match</div>
+      <h3>${arch.name}</h3>
+      <p>${arch.body}</p>
+      <div class="watch"><b>Ask before committing:</b> ${arch.watch}</div>
+    </div>` : `
+    <div class="disclaimer-inline">Select an offset mechanism to see which archetype this deployment resembles and the key question to pressure-test.</div>`}
+  `;
+
+  if ($('narrative-output').hidden) {
+    $('narrative-output').hidden = true;
+  }
+}
+
+run();
+</script>
+</body>
+</html>
+
+
+
